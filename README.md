@@ -101,6 +101,9 @@ ruleslint fix
 # Inspect token budget & % of 200k context window
 ruleslint budget .
 
+# GitHub-Flavored Markdown table for PR comments or $GITHUB_STEP_SUMMARY
+ruleslint budget . --format markdown
+
 # Create a .ruleslint.toml config file
 ruleslint init
 ```
@@ -141,6 +144,18 @@ AGENTS.md   agents          960 B       218    0.11%  [████████�
 CLAUDE.md   claude         1.2 KB       268    0.13%  [████████████████]
 -------------------------------------------------------------------
 TOTAL (2 files)            2.1 KB       486    0.24%  [░░░░░░░░░░░░░░░░]
+```
+
+### Example Output: `ruleslint budget . --format markdown`
+
+```markdown
+| File | Lines | Tokens | Status / Limit |
+| :--- | ---: | ---: | :--- |
+| `AGENTS.md` | 24 | 218 | ok (limit 4000 tokens) |
+| `CLAUDE.md` | 31 | 268 | ok (limit 4000 tokens) |
+| **Total (2 files)** | **55** | **486** | ok (limit 12000 tokens) |
+
+Total: 2 file(s), 55 line(s), ~486 tokens (0.24% of 200K context window); file limit 4000 tokens, total limit 12000 tokens.
 ```
 
 ---

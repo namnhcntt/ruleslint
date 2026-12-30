@@ -23,8 +23,8 @@ use crate::cli::{
 use crate::config::{Config, ConfigError, CONFIG_FILE_NAME};
 use crate::discovery::discover_files;
 use crate::output::{
-    build_budget_report, format_budget_json, format_budget_text, format_check_json,
-    format_check_sarif, format_check_text, CheckReport,
+    build_budget_report, format_budget_json, format_budget_markdown, format_budget_text,
+    format_check_json, format_check_sarif, format_check_text, CheckReport,
 };
 use crate::rules::{run_all_rules, LintContext, Severity};
 use crate::tokens::percent_of_context;
@@ -144,11 +144,18 @@ fn run_budget(args: BudgetArgs) -> Result<i32, AppError> {
     let root = resolve_root(&args.path)?;
     let cfg = Config::load(&root, args.config.as_deref())?;
     let files = discover_files(&root, &cfg)?;
-    let report = build_budget_report(&root.display().to_string(), &files, cfg.context_window);
+    let report = build_budget_report(
+        &root.display().to_string(),
+        &files,
+        cfg.context_window,
+        cfg.max_file_tokens,
+        cfg.max_total_tokens,
+    );
 
     let rendered = match args.format {
         BudgetFormat::Text => format_budget_text(&report),
         BudgetFormat::Json => format_budget_json(&report),
+        BudgetFormat::Markdown => format_budget_markdown(&report),
     };
     print!("{rendered}");
     Ok(0)
