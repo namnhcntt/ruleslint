@@ -22,6 +22,7 @@ cargo run -- budget .
 - `src/cli.rs` — `clap` CLI definition (`check`, `budget`, `audit`, `init`)
 - `src/config.rs` — `.ruleslint.toml` loader & defaults
 - `src/discovery.rs` — auto-discovery of agent instruction files (respecting `.gitignore`)
+- `src/fix.rs` — `ruleslint fix` safe RL005 auto-fixes
 - `src/tokens.rs` — deterministic token estimator & context window percentage helper
 - `src/rules/` — deterministic lint rules (`RL001`–`RL007`)
 - `src/ai.rs` — optional Anthropic / OpenAI semantic audit client

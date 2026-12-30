@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- `ruleslint fix` (with `--dry-run`): removes hidden Unicode characters from `SKILL.md` files and scaffolds missing frontmatter.
+
 ## v0.2.0 - 2026-12-23
 
 ### Added

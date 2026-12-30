@@ -81,6 +81,16 @@ impl Config {
         Ok(cfg)
     }
 
+    /// Merge rule IDs passed on the command line into the ignore list.
+    pub fn add_ignored(&mut self, rule_ids: Vec<String>) {
+        for rule_id in rule_ids {
+            let upper = rule_id.to_uppercase();
+            if !self.ignore.contains(&upper) {
+                self.ignore.push(upper);
+            }
+        }
+    }
+
     pub fn is_rule_ignored(&self, rule_id: &str) -> bool {
         let upper = rule_id.to_uppercase();
         self.ignore.iter().any(|r| r == &upper)

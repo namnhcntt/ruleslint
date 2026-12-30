@@ -20,6 +20,7 @@ cargo run -- budget .
 - `src/cli.rs` — `clap` argument definitions
 - `src/config.rs` — `.ruleslint.toml` parsing and defaults
 - `src/discovery.rs` — instruction file discovery (`CLAUDE.md`, `AGENTS.md`, `.cursorrules`, `SKILL.md`, etc.)
+- `src/fix.rs` — `ruleslint fix` safe RL005 auto-fixes
 - `src/tokens.rs` — deterministic token estimator
 - `src/rules/mod.rs` — rule registry (`RL001`–`RL007`)
 - `src/ai.rs` — optional Anthropic / OpenAI semantic audit
