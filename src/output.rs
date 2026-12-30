@@ -29,6 +29,8 @@ pub struct BudgetEntry {
     pub bytes: usize,
     pub tokens: usize,
     pub context_percent: f64,
+    #[serde(skip_serializing)]
+    pub lines: usize,
 }
 
 #[derive(Debug, Serialize)]
@@ -40,6 +42,10 @@ pub struct BudgetReport {
     pub total_tokens: usize,
     pub total_context_percent: f64,
     pub files: Vec<BudgetEntry>,
+    #[serde(skip_serializing)]
+    pub max_file_tokens: usize,
+    #[serde(skip_serializing)]
+    pub max_total_tokens: usize,
 }
 
 pub fn format_check_text(report: &CheckReport) -> String {
@@ -172,6 +178,8 @@ pub fn build_budget_report(
     root: &str,
     files: &[InstructionFile],
     context_window: usize,
+    max_file_tokens: usize,
+    max_total_tokens: usize,
 ) -> BudgetReport {
     let mut entries = Vec::with_capacity(files.len());
     let mut total_bytes = 0usize;
@@ -186,6 +194,7 @@ pub fn build_budget_report(
             bytes: f.bytes,
             tokens: f.tokens,
             context_percent: round2(percent_of_context(f.tokens, context_window)),
+            lines: f.content.lines().count(),
         });
     }
 
@@ -197,6 +206,8 @@ pub fn build_budget_report(
         total_tokens,
         total_context_percent: round2(percent_of_context(total_tokens, context_window)),
         files: entries,
+        max_file_tokens,
+        max_total_tokens,
     }
 }
 
@@ -277,6 +288,67 @@ pub fn format_budget_text(report: &BudgetReport) -> String {
 
 pub fn format_budget_json(report: &BudgetReport) -> String {
     serde_json::to_string_pretty(report).unwrap_or_else(|_| "{}".to_string())
+}
+
+/// Escape a path for use inside a GitHub-Flavored Markdown table cell.
+fn escape_markdown_cell(value: &str) -> String {
+    value.replace('\\', "\\\\").replace('|', "\\|")
+}
+
+/// Render the budget as a GitHub-Flavored Markdown table plus a total summary line.
+pub fn format_budget_markdown(report: &BudgetReport) -> String {
+    let mut out = String::new();
+
+    if report.files.is_empty() {
+        out.push_str("No agent instruction files found.\n");
+        return out;
+    }
+
+    out.push_str("| File | Lines | Tokens | Status / Limit |\n");
+    out.push_str("| :--- | ---: | ---: | :--- |\n");
+
+    let mut total_lines = 0usize;
+    for f in &report.files {
+        total_lines += f.lines;
+        let status = if f.tokens > report.max_file_tokens {
+            format!("over limit ({} tokens)", report.max_file_tokens)
+        } else {
+            format!("ok (limit {} tokens)", report.max_file_tokens)
+        };
+        out.push_str(&format!(
+            "| `{}` | {} | {} | {} |\n",
+            escape_markdown_cell(&f.file),
+            f.lines,
+            f.tokens,
+            status
+        ));
+    }
+
+    let total_status = if report.total_tokens > report.max_total_tokens {
+        format!("over limit ({} tokens)", report.max_total_tokens)
+    } else {
+        format!("ok (limit {} tokens)", report.max_total_tokens)
+    };
+    out.push_str(&format!(
+        "| **Total ({} files)** | **{}** | **{}** | {} |\n",
+        report.files.len(),
+        total_lines,
+        report.total_tokens,
+        total_status
+    ));
+
+    out.push_str(&format!(
+        "\nTotal: {} file(s), {} line(s), ~{} tokens ({:.2}% of {}K context window); file limit {} tokens, total limit {} tokens.\n",
+        report.files.len(),
+        total_lines,
+        report.total_tokens,
+        report.total_context_percent,
+        report.context_window / 1000,
+        report.max_file_tokens,
+        report.max_total_tokens
+    ));
+
+    out
 }
 
 fn render_bar(value: usize, max: usize, width: usize) -> String {

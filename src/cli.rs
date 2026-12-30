@@ -139,6 +139,7 @@ pub enum OutputFormat {
 pub enum BudgetFormat {
     Text,
     Json,
+    Markdown,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]

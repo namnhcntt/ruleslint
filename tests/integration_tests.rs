@@ -352,6 +352,81 @@ fn budget_command_outputs_text_and_json() {
 }
 
 #[test]
+fn budget_command_outputs_markdown_table_and_summary() {
+    let tmp = TempDir::new().unwrap();
+    write(
+        tmp.path(),
+        "CLAUDE.md",
+        "# Claude\nKeep functions concise.\n",
+    );
+    write(
+        tmp.path(),
+        ".cursor/rules/rust.mdc",
+        "---\ndescription: Rust rules\n---\nUse Result.\n",
+    );
+
+    let md_out = run_cli(&["budget", ".", "--format", "markdown"], tmp.path());
+    assert_eq!(md_out.status.code(), Some(0));
+    let md = String::from_utf8(md_out.stdout).unwrap();
+    let lines: Vec<&str> = md.lines().collect();
+
+    assert_eq!(lines[0], "| File | Lines | Tokens | Status / Limit |");
+    assert_eq!(lines[1], "| :--- | ---: | ---: | :--- |");
+    let claude_row = lines
+        .iter()
+        .find(|l| l.starts_with("| `CLAUDE.md` | 2 | "))
+        .unwrap_or_else(|| panic!("CLAUDE.md row missing: {md}"));
+    let rules_row = lines
+        .iter()
+        .find(|l| l.starts_with("| `.cursor/rules/rust.mdc` | 4 | "))
+        .unwrap_or_else(|| panic!("rust.mdc row missing: {md}"));
+    assert!(claude_row.ends_with("| ok (limit 4000 tokens) |"), "{md}");
+    assert!(rules_row.ends_with("| ok (limit 4000 tokens) |"), "{md}");
+    assert!(
+        lines[4].starts_with("| **Total (2 files)** | **6** | **"),
+        "{md}"
+    );
+    assert!(lines[4].contains("ok (limit 12000 tokens)"), "{md}");
+    assert!(
+        md.contains("Total: 2 file(s), 6 line(s), ~"),
+        "summary line missing: {md}"
+    );
+    assert!(
+        md.contains("% of 200K context window); file limit 4000 tokens, total limit 12000 tokens."),
+        "{md}"
+    );
+
+    // The JSON output must keep the same keys as before (no markdown-only fields).
+    let json_out = run_cli(&["budget", ".", "--format", "json"], tmp.path());
+    assert_eq!(json_out.status.code(), Some(0));
+    let json: Value = serde_json::from_slice(&json_out.stdout).unwrap();
+    assert!(json["files"][0].get("lines").is_none());
+    assert!(json.get("max_file_tokens").is_none());
+    assert!(json.get("max_total_tokens").is_none());
+}
+
+#[test]
+fn budget_markdown_escapes_pipes_in_paths() {
+    let tmp = TempDir::new().unwrap();
+    write(
+        tmp.path(),
+        ".cursor/rules/a|b.mdc",
+        "---\ndescription: Pipe rules\n---\nUse Result.\n",
+    );
+
+    let md_out = run_cli(&["budget", ".", "--format", "markdown"], tmp.path());
+    assert_eq!(md_out.status.code(), Some(0));
+    let md = String::from_utf8(md_out.stdout).unwrap();
+    assert!(md.contains("`.cursor/rules/a\\|b.mdc`"), "{md}");
+    let row = md
+        .lines()
+        .find(|l| l.contains("a\\|b.mdc"))
+        .expect("path row missing");
+    // Four columns -> five unescaped pipe delimiters.
+    assert_eq!(row.matches(" | ").count(), 3, "{row}");
+}
+
+#[test]
 fn init_creates_config_and_refuses_overwrite_without_force() {
     let tmp = TempDir::new().unwrap();
 
