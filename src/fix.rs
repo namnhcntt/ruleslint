@@ -91,9 +91,11 @@ fn plan_fix(file: &InstructionFile) -> Plan {
         .collect();
     let hidden_removed = original.chars().count() - stripped.chars().count();
 
-    // Hidden characters never include line breaks, so lines stay aligned.
+    // Hidden characters never include line breaks, so lines stay aligned. A final
+    // unterminated line can strip to nothing, hence the padding.
     let mut diff = Vec::new();
-    for (idx, (old, new)) in original.lines().zip(stripped.lines()).enumerate() {
+    let new_lines = stripped.lines().chain(std::iter::repeat(""));
+    for (idx, (old, new)) in original.lines().zip(new_lines).enumerate() {
         if old != new {
             diff.push(format!("L{} - {}", idx + 1, printable(old)));
             diff.push(format!("L{} + {}", idx + 1, printable(new)));
@@ -219,5 +221,12 @@ mod tests {
         let plan = plan_fix(&skill("/r/a/SKILL.md", content));
         assert_eq!(plan.content, content);
         assert_eq!(plan.hidden_removed, 0);
+    }
+
+    #[test]
+    fn diff_includes_a_final_line_made_only_of_hidden_characters() {
+        let content = "---\nname: a\ndescription: b\n---\nBody\n\u{200B}";
+        let plan = plan_fix(&skill("/r/a/SKILL.md", content));
+        assert!(plan.diff.contains(&"L6 - <U+200B>".to_string()));
     }
 }
