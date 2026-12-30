@@ -39,7 +39,7 @@ Each [release](https://github.com/namnhcntt/ruleslint/releases) ships `ruleslint
 | Windows x86_64 | `x86_64-pc-windows-msvc` |
 
 ```bash
-TAG=v0.2.0
+TAG=v0.3.0
 TARGET=aarch64-apple-darwin   # pick from the table above
 BASE="https://github.com/namnhcntt/ruleslint/releases/download/$TAG"
 curl -fsSLO "$BASE/ruleslint-$TAG-$TARGET.tar.gz"
@@ -51,7 +51,7 @@ tar -xzf "ruleslint-$TAG-$TARGET.tar.gz" ./ruleslint
 
 ### From GitHub (Cargo)
 ```bash
-cargo install --git https://github.com/namnhcntt/ruleslint --tag v0.2.0
+cargo install --git https://github.com/namnhcntt/ruleslint --tag v0.3.0
 ```
 
 ### Build from source
@@ -65,7 +65,7 @@ cargo build --release
 ### GitHub Action
 ```yaml
 - name: Lint AI agent instructions
-  uses: namnhcntt/ruleslint@v0.2.0
+  uses: namnhcntt/ruleslint@v0.3.0
   with:
     path: "."
     strict: "false"
@@ -78,7 +78,7 @@ Add to `.pre-commit-config.yaml`:
 ```yaml
 repos:
   - repo: https://github.com/namnhcntt/ruleslint
-    rev: v0.2.0
+    rev: v0.3.0
     hooks:
       - id: ruleslint
 ```

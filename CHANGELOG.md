@@ -1,9 +1,10 @@
 # Changelog
 
-## Unreleased
+## v0.3.0 - 2026-12-30
 
 ### Added
-- `ruleslint fix` (with `--dry-run`): removes hidden Unicode characters from `SKILL.md` files and scaffolds missing frontmatter.
+- `ruleslint completions <bash|zsh|fish|powershell>`: prints a shell completion script to stdout (#6 by @Eljees, closes #1).
+- `ruleslint fix` and `ruleslint fix --dry-run`: safe, deterministic `RL005` auto-fixes that remove hidden Unicode characters from `SKILL.md` files and scaffold missing frontmatter (#7, closes #3).
 
 ## v0.2.0 - 2026-12-23
 
