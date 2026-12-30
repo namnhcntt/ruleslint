@@ -18,6 +18,8 @@ pub struct Cli {
 pub enum Command {
     /// Lint agent instruction files with deterministic rules (RL001-RL007)
     Check(CheckArgs),
+    /// Apply safe auto-fixes for RL005 findings in SKILL.md files
+    Fix(FixArgs),
     /// Show token budget breakdown and % of 200k context window
     Budget(BudgetArgs),
     /// Run optional AI semantic audit via Anthropic or OpenAI API
@@ -49,6 +51,25 @@ pub struct CheckArgs {
     pub strict: bool,
 
     /// Rule IDs to ignore (e.g. --ignore RL003 --ignore RL006)
+    #[arg(long, value_delimiter = ',')]
+    pub ignore: Vec<String>,
+
+    /// Path to a custom .ruleslint.toml configuration file
+    #[arg(long)]
+    pub config: Option<PathBuf>,
+}
+
+#[derive(Debug, Args)]
+pub struct FixArgs {
+    /// Path to repository or directory to fix
+    #[arg(default_value = ".")]
+    pub path: PathBuf,
+
+    /// Print planned edits without modifying any file
+    #[arg(long)]
+    pub dry_run: bool,
+
+    /// Rule IDs to ignore (ignoring RL005 disables every fix)
     #[arg(long, value_delimiter = ',')]
     pub ignore: Vec<String>,
 

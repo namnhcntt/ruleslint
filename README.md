@@ -94,6 +94,10 @@ ruleslint check .
 # Strict mode (treat warnings as errors) + SARIF output for CI
 ruleslint check . --strict --format sarif
 
+# Preview, then apply, safe auto-fixes for SKILL.md (RL005)
+ruleslint fix --dry-run
+ruleslint fix
+
 # Inspect token budget & % of 200k context window
 ruleslint budget .
 
@@ -148,6 +152,17 @@ All 7 rules run deterministically offline with zero API keys:
 
 ---
 
+## Auto-fix (`ruleslint fix`)
+
+`ruleslint fix [PATH]` applies only deterministic `RL005` fixes to discovered `SKILL.md` files. `--dry-run` prints the planned edits without writing; `--config` and `--ignore` work as they do for `check`.
+
+- Removes the hidden/zero-width/bidi characters that `RL005` flags, keeping line endings. This includes zero-width joiners and tag characters, which some emoji sequences and scripts rely on, so preview with `--dry-run`.
+- Adds `name` (from the parent directory) and a `TODO` placeholder `description` when frontmatter is missing.
+
+Everything else, such as unclosed or invalid frontmatter, missing fields in existing frontmatter and pipe-to-shell commands, is left for you to fix. Run `ruleslint check` to see what remains.
+
+---
+
 ## Optional AI Semantic Audit (`ruleslint audit`)
 
 For deeper semantic contradictions, redundant prose, and concise rewrite suggestions, run `ruleslint audit` with either **Anthropic** or **OpenAI**:
@@ -184,7 +199,8 @@ exclude = []
 ## Roadmap
 
 - [x] `RL007`: Duplicate rule detection across nested monorepo `CLAUDE.md` / `AGENTS.md` files
-- [ ] `ruleslint fix`: Safe auto-fixes for frontmatter scaffolding and broken relative links
+- [x] `ruleslint fix`: Safe auto-fixes for `SKILL.md` frontmatter and hidden characters
+- [ ] `ruleslint fix`: Auto-fixes for broken relative links
 - [x] Prebuilt release binaries (macOS / Linux / Windows)
 - [ ] Homebrew formula
 - [ ] Crates.io publication (`cargo install ruleslint`)

@@ -2,6 +2,7 @@ pub mod ai;
 pub mod cli;
 pub mod config;
 pub mod discovery;
+pub mod fix;
 pub mod output;
 pub mod rules;
 pub mod tokens;
@@ -42,6 +43,7 @@ pub enum AppError {
 pub fn run(cli: Cli) -> Result<i32, AppError> {
     match cli.command {
         Command::Check(args) => run_check(args),
+        Command::Fix(args) => fix::run_fix(args),
         Command::Budget(args) => run_budget(args),
         Command::Audit(args) => run_audit_cmd(args),
         Command::Init(args) => run_init(args),
@@ -69,12 +71,7 @@ fn run_check(args: CheckArgs) -> Result<i32, AppError> {
     if args.strict {
         cfg.strict = true;
     }
-    for rule_id in args.ignore {
-        let upper = rule_id.to_uppercase();
-        if !cfg.ignore.contains(&upper) {
-            cfg.ignore.push(upper);
-        }
-    }
+    cfg.add_ignored(args.ignore);
 
     let files = discover_files(&root, &cfg)?;
     let total_tokens: usize = files.iter().map(|f| f.tokens).sum();

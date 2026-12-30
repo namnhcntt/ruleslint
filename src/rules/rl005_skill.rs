@@ -71,6 +71,10 @@ pub fn check(ctx: &LintContext) -> Vec<Diagnostic> {
     diagnostics
 }
 
+pub(crate) fn is_frontmatter_delimiter(line: &str) -> bool {
+    line.trim() == "---"
+}
+
 fn validate_frontmatter(rel_path: &str, content: &str, out: &mut Vec<Diagnostic>) {
     let normalized = content.strip_prefix('\u{FEFF}').unwrap_or(content);
     let mut lines = normalized.lines();
@@ -88,7 +92,7 @@ fn validate_frontmatter(rel_path: &str, content: &str, out: &mut Vec<Diagnostic>
         return;
     };
 
-    if first.trim() != "---" {
+    if !is_frontmatter_delimiter(first) {
         out.push(Diagnostic {
             rule_id: "RL005".to_string(),
             rule_name: "skill-hygiene-safety".to_string(),
@@ -106,7 +110,7 @@ fn validate_frontmatter(rel_path: &str, content: &str, out: &mut Vec<Diagnostic>
     let mut fm_lines = Vec::new();
     let mut closed = false;
     for line in lines {
-        if line.trim() == "---" {
+        if is_frontmatter_delimiter(line) {
             closed = true;
             break;
         }
@@ -196,7 +200,7 @@ fn validate_frontmatter(rel_path: &str, content: &str, out: &mut Vec<Diagnostic>
     }
 }
 
-fn is_suspicious_hidden_char(ch: char, is_start_of_file: bool) -> bool {
+pub(crate) fn is_suspicious_hidden_char(ch: char, is_start_of_file: bool) -> bool {
     let code = ch as u32;
     if code == 0xFEFF && is_start_of_file {
         return false;
