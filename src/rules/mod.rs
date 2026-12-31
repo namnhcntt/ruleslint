@@ -67,7 +67,7 @@ pub const ALL_RULES: &[RuleMetadata] = &[
     RuleMetadata {
         id: "RL002",
         name: "dead-command-reference",
-        description: "Flags npm/pnpm/yarn scripts, Makefile targets, and Cargo bin references that do not exist.",
+        description: "Flags nonexistent npm/pnpm/yarn and Composer scripts, Makefile and Taskfile targets, and Cargo bins.",
     },
     RuleMetadata {
         id: "RL003",

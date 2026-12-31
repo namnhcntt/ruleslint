@@ -146,6 +146,228 @@ fn rl002_flags_dead_npm_make_and_cargo_commands() {
 }
 
 #[test]
+fn rl002_flags_missing_task_and_composer_scripts_in_input_order() {
+    for manifest in ["Taskfile.yml", "Taskfile.yaml"] {
+        let tmp = TempDir::new().unwrap();
+        write(tmp.path(), manifest, "version: '3'\nvars:\n  non-task: hi\ntasks:\n  build:\n    aliases: [compile]\n    cmds: [echo ready]\n  lint:fast: [echo lint]\n");
+        write(
+            tmp.path(),
+            "composer.json",
+            r#"{"scripts":{"build":"echo build","lint:fast":["echo lint"]}}"#,
+        );
+        write(tmp.path(), "AGENTS.md", "# Commands\n- `task build` and `task compile`\n- `task lint:fast`\n- `task non-task` and `task non-task`\n- `composer run-script lint:fast` and `composer run build` and `composer build`\n- `composer run-script stale` and `composer run stale` and `composer stale`\n- `composer deleted`\n- `task --list` and `composer install --no-dev`\n- `composer update` and `composer require foo` and `composer test` and `composer dump-autoload` and `composer validate`\n- This task should remain a small change.\ntask should be completed tomorrow\n```sh\n$ task missing:ci\ncomposer run missing-ci\n```\n- `task build*` and `composer run $SCRIPT` and `task <name>`\n- `composer run-script update` and `composer run install`\n");
+
+        let out = run_cli(&["check", ".", "--format", "json"], tmp.path());
+        assert_eq!(out.status.code(), Some(1));
+        let json: Value = serde_json::from_slice(&out.stdout).unwrap();
+        let diags = json["diagnostics"].as_array().unwrap();
+        assert_eq!(diags.len(), 7, "{diags:?}");
+        for (d, (line, target, file)) in diags.iter().zip([
+            (4, "non-task", manifest),
+            (6, "stale", "composer.json"),
+            (7, "deleted", "composer.json"),
+            (13, "missing:ci", manifest),
+            (14, "missing-ci", "composer.json"),
+            (17, "update", "composer.json"),
+            (17, "install", "composer.json"),
+        ]) {
+            assert_eq!(d["rule_id"], "RL002");
+            assert_eq!(d["severity"], "error");
+            assert_eq!(d["file"], "AGENTS.md");
+            assert_eq!(d["line"], line);
+            let message = d["message"].as_str().unwrap();
+            assert!(
+                message.contains(target) && message.contains(file),
+                "{message}"
+            );
+        }
+    }
+}
+
+#[test]
+fn rl002_skips_unavailable_or_dynamic_taskfile_and_composer_manifests() {
+    let tmp = TempDir::new().unwrap();
+    write(
+        tmp.path(),
+        "AGENTS.md",
+        "# Commands\n- `task unlisted`\n- `composer run-script unlisted`\n",
+    );
+    for (taskfile, composer) in [
+        (None, None),
+        (Some("tasks: ["), Some("{")),
+        (
+            Some("includes: {other: ./other.yml}\ntasks: {}"),
+            Some(r#"{"scripts":[]}"#),
+        ),
+    ] {
+        if let Some(content) = taskfile {
+            write(tmp.path(), "Taskfile.yml", content);
+        }
+        if let Some(content) = composer {
+            write(tmp.path(), "composer.json", content);
+        }
+        let out = run_cli(&["check", ".", "--format", "json"], tmp.path());
+        assert_eq!(out.status.code(), Some(0));
+        let json: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert!(json["diagnostics"].as_array().unwrap().is_empty(), "{json}");
+    }
+}
+
+#[test]
+fn rl002_task_and_composer_skip_prose_comments_quotes_and_non_shell_fences() {
+    let tmp = TempDir::new().unwrap();
+    write(tmp.path(), "Taskfile.yml", "tasks: {build: {}}\n");
+    write(
+        tmp.path(),
+        "composer.json",
+        r#"{"scripts":{"build":"echo build"}}"#,
+    );
+    write(
+        tmp.path(),
+        "AGENTS.md",
+        r#"# Commands
+Choose your method; task tracking is useful.
+Use lowercase in the heading; composer adds music.
+task management
+task planning
+```text
+task tracking information
+```
+```python
+task should be checked
+composer should be checked
+```
+```sh
+# ignore examples; task missing
+task build # cleanup; task missing should not run
+echo "example; task missing now"
+# ignore examples; composer missing
+```
+$ task build # cleanup; task missing should not run
+`echo "example; task missing now"`
+`echo 'example; composer missing now'`
+Run ``task missing-real``.
+1. `composer missing-real`
+```bash
+task build; task missing-pipe
+echo done | composer missing-pipe
+task missing-shell
+composer run missing-shell
+```
+"#,
+    );
+    let out = run_cli(&["check", ".", "--format", "json"], tmp.path());
+    assert_eq!(out.status.code(), Some(1));
+    let json: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let diags = json["diagnostics"].as_array().unwrap();
+    assert_eq!(diags.len(), 4, "{diags:?}");
+    assert!(diags.iter().all(|d| d["rule_id"] == "RL002"));
+    let lines: Vec<_> = diags.iter().map(|d| d["line"].as_u64().unwrap()).collect();
+    assert_eq!(lines, [22, 23, 27, 28]);
+}
+
+#[test]
+fn rl002_composer_only_infers_direct_scripts_without_dependency_or_plugin_ambiguity() {
+    let tmp = TempDir::new().unwrap();
+    write(
+        tmp.path(),
+        "AGENTS.md",
+        "# Commands\n- `composer custom:plugin`\n- `composer run custom:plugin`\n",
+    );
+    for (manifest, expected) in [
+        (r#"{"scripts":{"build":"echo build"}}"#, 2),
+        (
+            r#"{"require":{"vendor/library":"*"},"scripts":{"build":"echo build"}}"#,
+            1,
+        ),
+        (
+            r#"{"config":{"allow-plugins":{"vendor/plugin":true}},"scripts":{"build":"echo build"}}"#,
+            1,
+        ),
+        (r#"{"scripts":{}}"#, 1),
+    ] {
+        write(tmp.path(), "composer.json", manifest);
+        let out = run_cli(&["check", ".", "--format", "json"], tmp.path());
+        assert_eq!(out.status.code(), Some(1));
+        let json: Value = serde_json::from_slice(&out.stdout).unwrap();
+        let diags = json["diagnostics"].as_array().unwrap();
+        assert_eq!(diags.len(), expected, "{diags:?}");
+        assert!(diags.iter().all(|d| d["rule_id"] == "RL002"));
+        assert_eq!(diags.last().unwrap()["line"], 3);
+    }
+}
+
+#[test]
+fn rl002_only_checks_root_commands_and_unambiguous_shell_lines() {
+    let tmp = TempDir::new().unwrap();
+    write(tmp.path(), "Taskfile.yml", "tasks: {build: {}}\n");
+    write(
+        tmp.path(),
+        "composer.json",
+        r#"{"scripts":{"build":"echo build"}}"#,
+    );
+    write(
+        tmp.path(),
+        "child/Taskfile.yml",
+        "tasks: {child-only: {}}\n",
+    );
+    write(tmp.path(), "alt.yml", "tasks: {alt-only: {}}\n");
+    write(
+        tmp.path(),
+        "child/composer.json",
+        r#"{"scripts":{"child-only":"echo build"}}"#,
+    );
+    write(
+        tmp.path(),
+        "AGENTS.md",
+        r#"# Commands
+- `task child-only --dir child`
+- `task child-only -dchild`
+- `task alt-only --taskfile=alt.yml`
+- `task alt-only -talt.yml`
+- `composer run-script child-only --working-dir child`
+- `composer child-only --working-dir=child`
+- `composer run child-only -dchild`
+```console
+task not-a-command
+$ task absent-root
+composer not-a-command
+$ composer run absent-root
+```
+```sh
+cat <<'END'
+task just-data
+composer run just-data
+END
+```
+```bash
+echo '
+task also-data
+composer also-data
+'
+```
+~~~sh
+cd child
+task child-only
+~~~
+~~~console
+$ pushd child
+$ composer run child-only
+~~~
+- `task absent-again --force`
+"#,
+    );
+    let out = run_cli(&["check", ".", "--format", "json"], tmp.path());
+    assert_eq!(out.status.code(), Some(1));
+    let json: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let diags = json["diagnostics"].as_array().unwrap();
+    assert_eq!(diags.len(), 3, "{diags:?}");
+    assert!(diags.iter().all(|d| d["rule_id"] == "RL002"));
+    let lines: Vec<_> = diags.iter().map(|d| d["line"].as_u64().unwrap()).collect();
+    assert_eq!(lines, [11, 13, 35]);
+}
+
+#[test]
 fn rl003_token_budget_warning_strict_and_ignore() {
     let tmp = TempDir::new().unwrap();
     let big_content = "Always keep modules small and well tested.\n".repeat(80);
